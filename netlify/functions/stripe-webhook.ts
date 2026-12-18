@@ -41,6 +41,14 @@ export const handler = async (event: any) => {
     if (stripeEvent.type === 'checkout.session.completed') {
         const session = stripeEvent.data.object as Stripe.Checkout.Session;
 
+        // Le compte Stripe est partagé avec Awakey et Nalu : chaque webhook reçoit tous les paiements.
+        // On n'enregistre que ceux de Laova (metadata.app = 'laova'). Les sessions créées avant ce
+        // marquage n'ont pas de metadata.app : on les garde seulement si aucune autre app ne les revendique.
+        if (!isLaovaSession(session)) {
+            console.log(`Ignoring checkout ${session.id}: not a Laova payment`);
+            return { statusCode: 200, body: JSON.stringify({ received: true, ignored: true }) };
+        }
+
         // Extract relevant data
         const customerEmail = session.customer_details?.email || session.customer_email;
         const customerName = session.customer_details?.name || 'Unknown';
@@ -84,3 +92,11 @@ export const handler = async (event: any) => {
 
     return { statusCode: 200, body: JSON.stringify({ received: true }) };
 };
+
+function isLaovaSession(session: Stripe.Checkout.Session): boolean {
+    const meta = session.metadata || {};
+    if (meta.app) return meta.app === 'laova';
+    // Paiements d'autres apps sans marque explicite : Nalu (quiz_session_id), Awakey (uid).
+    if (meta.quiz_session_id || meta.uid) return false;
+    return true;
+}

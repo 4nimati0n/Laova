@@ -49,6 +49,9 @@ export const handler = async (event: any) => {
                 allow_promotion_codes: true,
                 billing_address_collection: 'required',
                 customer_email: email || event.queryStringParameters?.email,
+                // Le compte Stripe est partagé avec d'autres apps (Awakey, Nalu) : on marque nos paiements.
+                metadata: { app: 'laova' },
+                ...(((mode || 'subscription') === 'subscription') ? { subscription_data: { metadata: { app: 'laova' } } } : {}),
             });
 
             return {
